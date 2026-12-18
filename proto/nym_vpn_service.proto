@@ -1,0 +1,152 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Wire projection of Nym Technologies SA's nym-vpn-core/crates/nym-vpn-proto/
+// proto/nym_vpn_service.proto, nym-vpn-v2026.17.0, commit
+// 5e640990c9f2b62da8e0cfe401a7c9dde1d2733b in nymtech/nym-vpn-client.
+// Keep RPC paths, field tags and wire types. Empty stands for a message whose
+// presence matters but whose contents must not be materialized (e.g. keys).
+syntax = "proto3";
+package nym_vpn_service;
+
+import "google/protobuf/empty.proto";
+
+// Wire-identical to google.protobuf.BoolValue.
+message BoolValue { bool value = 1; }
+
+service NymVpnService {
+  rpc ListenToEvents(google.protobuf.Empty) returns (stream TunnelEvent);
+  rpc GetTunnelState(google.protobuf.Empty) returns (TunnelState);
+  rpc GetConfig(google.protobuf.Empty) returns (GetConfigResponse);
+  rpc GetAccountState(google.protobuf.Empty) returns (AccountControllerState);
+  rpc ConnectTunnel(google.protobuf.Empty) returns (BoolValue);
+  rpc DisconnectTunnel(google.protobuf.Empty) returns (BoolValue);
+  rpc ReconnectTunnel(google.protobuf.Empty) returns (BoolValue);
+  rpc SetEnableTwoHop(BoolValue) returns (google.protobuf.Empty);
+}
+
+// Invalidations only. Pairing results, diagnostics and advisory events are
+// unknown fields, skipped directly by the decoder.
+message TunnelEvent {
+  oneof change {
+    google.protobuf.Empty tunnel = 1;
+    google.protobuf.Empty config = 3;
+    google.protobuf.Empty account = 4;
+  }
+}
+
+message GetConfigResponse { VpnServiceConfig config = 1; }
+message VpnServiceConfig {
+  EntryNode entry_point = 1;
+  ExitNode exit_point = 2;
+  bool enable_two_hop = 5;
+}
+message Country { string code = 1; }
+message EntryNode {
+  oneof choice {
+    google.protobuf.Empty gateway = 1;
+    Country country = 2;
+    google.protobuf.Empty region = 3;
+    google.protobuf.Empty random = 4;
+    google.protobuf.Empty automatic = 5;
+  }
+}
+message ExitNode {
+  oneof choice {
+    google.protobuf.Empty address = 1;
+    google.protobuf.Empty gateway = 2;
+    Country country = 3;
+    google.protobuf.Empty region = 4;
+    google.protobuf.Empty random = 5;
+    google.protobuf.Empty automatic = 6;
+  }
+}
+
+message AccountControllerState {
+  oneof state {
+    google.protobuf.Empty logged_out = 1;
+    google.protobuf.Empty syncing = 2;
+    google.protobuf.Empty ready_to_connect = 3;
+    google.protobuf.Empty error = 4;
+    google.protobuf.Empty offline = 5;
+    google.protobuf.Empty decentralised = 6;
+    google.protobuf.Empty pending_subscription = 9;
+  }
+}
+
+message GatewayLightInfo { optional string country_code = 2; }
+message Timestamp { int64 seconds = 1; int32 nanos = 2; }
+message TunnelConnectionData {
+  oneof state {
+    google.protobuf.Empty mixnet = 1;
+    google.protobuf.Empty wireguard = 2;
+  }
+}
+message ConnectionData {
+  GatewayLightInfo entry_gateway = 1;
+  GatewayLightInfo exit_gateway = 2;
+  Timestamp connected_at = 3;
+  TunnelConnectionData tunnel = 4;
+}
+
+enum EstablishConnectionState {
+  RESOLVING_API_ADDRESSES = 0;
+  AWAITING_ACCOUNT_READINESS = 1;
+  REFRESHING_GATEWAYS = 2;
+  SELECTING_GATEWAYS = 3;
+  REGISTERING_WITH_GATEWAYS = 4;
+  CONNECTING_TUNNEL = 5;
+  AWAITING_CREDENTIALS_AVAILABILITY = 6;
+}
+
+message TunnelState {
+  enum ErrorStateReason {
+    SET_FIREWALL_POLICY = 0;
+    SET_ROUTING = 1;
+    SET_DNS = 2;
+    TUN_DEVICE = 3;
+    TUNNEL_PROVIDER = 4;
+    IPV6_UNAVAILABLE = 5;
+    SAME_ENTRY_AND_EXIT_GATEWAY = 6;
+    INVALID_ENTRY_GATEWAY_COUNTRY = 7;
+    INVALID_EXIT_GATEWAY_COUNTRY = 8;
+    CREDENTIAL_WASTED_ON_ENTRY_GATEWAY = 9;
+    CREDENTIAL_WASTED_ON_EXIT_GATEWAY = 10;
+    BANDWIDTH_EXCEEDED = 11;
+    INACTIVE_SUBSCRIPTION = 12;
+    INACTIVE_ACCOUNT = 13;
+    MAX_DEVICES_REACHED = 14;
+    DEVICE_LOGGED_OUT = 16;
+    INTERNAL = 17;
+    PERFORMANT_ENTRY_GATEWAY_UNAVAILABLE = 18;
+    PERFORMANT_EXIT_GATEWAY_UNAVAILABLE = 19;
+    INVALID_ENTRY_GATEWAY_IDENTITY = 20;
+    INVALID_EXIT_GATEWAY_IDENTITY = 21;
+    NEED_FULL_DISK_PERMISSIONS = 22;
+    SPLIT_TUNNEL = 23;
+    NEEDS_RELAXED_INDEPENDENCE_CRITERIA = 24;
+    CREDENTIAL_FETCHING_FAILED = 25;
+    NO_CREDENTIAL_AVAILABLE = 26;
+    NEEDS_DEVICE_LOCATION = 27;
+    CONNECTION_ATTEMPTS_EXCEEDED = 28;
+    SET_LOCAL_DNS_RESOLVER_CONFIG = 29;
+    ENTRY_GATEWAY_HAS_NO_BRIDGE = 30;
+  }
+  enum ActionAfterDisconnect {
+    NOTHING = 0;
+    ERROR = 1;
+    RECONNECT = 2;
+    OFFLINE = 3;
+  }
+  message Connecting { EstablishConnectionState state = 2; }
+  message Connected { ConnectionData connection_data = 1; }
+  message Disconnecting { ActionAfterDisconnect after_disconnect = 1; }
+  message Error { ErrorStateReason reason = 1; }
+  message Offline { bool reconnect = 1; }
+  oneof state {
+    google.protobuf.Empty disconnected = 1;
+    Connecting connecting = 2;
+    Connected connected = 3;
+    Disconnecting disconnecting = 4;
+    Error error = 5;
+    Offline offline = 6;
+  }
+}

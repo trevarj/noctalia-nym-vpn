@@ -1,0 +1,33 @@
+id = "trev/nym-vpn"
+name = "NymVPN"
+version = "1.0.0"
+plugin_api = 63
+author = "trev"
+license = "MIT"
+icon = "network"
+description = "Monitor NymVPN, control the tunnel and switch between dVPN and Mixnet. Requires noctalia-nymvpn."
+tags = ["bar", "panel", "service", "vpn", "network"]
+
+[[service]]
+id = "service"
+entry = "service.luau"
+
+[[widget]]
+id = "bar"
+entry = "bar.luau"
+
+[widget.actions]
+left = "panel-toggle trev/nym-vpn:panel"
+middle = "none"
+
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 348
+height = "content"
+max_height = 380
+placement = "attached"
+position = "auto"
+open_near_click = true
+dismiss_on_outside_click = true
+keyboard_focus = "exclusive"

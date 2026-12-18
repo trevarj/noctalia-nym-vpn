@@ -1,0 +1,10 @@
+[[plugin]]
+id = "trev/nym-vpn"
+name = "NymVPN"
+version = "1.0.0"
+plugin_api = 63
+author = "trev"
+license = "MIT"
+icon = "network"
+description = "Monitor NymVPN, control the tunnel and switch between dVPN and Mixnet. Requires noctalia-nymvpn."
+tags = ["bar", "panel", "service", "vpn", "network"]
