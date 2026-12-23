@@ -50,6 +50,7 @@
               pkgs.bubblewrap
               pkgs.dbus
               pkgs.grim
+              pkgs.libnotify
               pkgs.sway
               pkgs.wtype
             ];

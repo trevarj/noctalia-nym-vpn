@@ -70,6 +70,8 @@ pub struct Snapshot {
     #[serde(skip_serializing_if = "Option::is_none")]
     reason: Option<&'static str>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    retries_exhausted: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     will_reconnect: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     reconnecting: Option<bool>,
@@ -129,9 +131,9 @@ fn phase(value: i32) -> Option<&'static str> {
     })
 }
 
-fn reason(value: i32) -> Option<&'static str> {
+fn reason(value: ErrorStateReason) -> &'static str {
     use ErrorStateReason::*;
-    Some(match ErrorStateReason::try_from(value).ok()? {
+    match value {
         SetFirewallPolicy => "Firewall setup failed",
         SetRouting => "Route setup failed",
         SetDns | SetLocalDnsResolverConfig => "DNS setup failed",
@@ -159,7 +161,7 @@ fn reason(value: i32) -> Option<&'static str> {
         ConnectionAttemptsExceeded => "Too many connection attempts",
         EntryGatewayHasNoBridge => "No bridge at entry gateway",
         Internal => "Internal VPN error",
-    })
+    }
 }
 
 pub fn snapshot(
@@ -186,6 +188,7 @@ pub fn snapshot(
         connected_at: None,
         phase: None,
         reason: None,
+        retries_exhausted: None,
         will_reconnect: None,
         reconnecting: None,
     };
@@ -225,7 +228,11 @@ pub fn snapshot(
         }
         State::Error(info) => {
             view.state = "error";
-            view.reason = reason(info.reason);
+            if let Ok(value) = ErrorStateReason::try_from(info.reason) {
+                view.reason = Some(reason(value));
+                view.retries_exhausted =
+                    (value == ErrorStateReason::ConnectionAttemptsExceeded).then_some(true);
+            }
         }
     }
     Ok(view)

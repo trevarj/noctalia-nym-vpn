@@ -5,7 +5,7 @@ plugin_api = 63
 author = "trev"
 license = "MIT"
 icon = "network"
-description = "Monitor NymVPN, control the tunnel and switch between dVPN and Mixnet. Requires noctalia-nymvpn."
+description = "Monitor and control NymVPN, with alerts when reconnect attempts run out. Requires noctalia-nymvpn and notify-send."
 tags = ["bar", "panel", "service", "vpn", "network"]
 
 [[service]]

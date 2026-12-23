@@ -1,7 +1,7 @@
 -- Synthetic time, process results and UI input. Capture the actual rendered
 -- tree, including which controls can be reached without a pointer.
 local now = 1700000000000
-local values, listeners, streams, commands = {}, {}, {}, {}
+local values, listeners, streams, commands, notifications = {}, {}, {}, {}, {}
 local view, bar, tooltip
 local state = {}
 function state.get(key) return values[key] end
@@ -39,6 +39,10 @@ local host = {
 		return true
 	end,
 	runAsync = function(argv, callback, timeout)
+		if argv[1] == "notify-send" then
+			table.insert(notifications, argv)
+			return true
+		end
 		assert(#argv == 2 and argv[1] == "noctalia-nymvpn" and timeout <= 60000)
 		table.insert(commands, { action = argv[2], complete = callback })
 		return true
@@ -252,6 +256,38 @@ click("connect")
 reply("connect", "accepted")
 for _ = 1, 4 do tick(4000) event({ type = "heartbeat" }) end
 assert(has("no change confirmed") and button("connect"))
+
+local exhausted = { account = "ready", reason = "Too many connection attempts", retries_exhausted = true }
+snapshot("connecting")
+snapshot("error", exhausted)
+assert(#notifications == 0, "initial connection failure alerted as a reconnect")
+snapshot("connected", connected)
+panel.onClose()
+snapshot("disconnecting", { reconnecting = true })
+snapshot("offline", { will_reconnect = true })
+snapshot("connecting")
+snapshot("error", exhausted)
+assert(#notifications == 1 and notifications[1][2] == "--app-name=NymVPN"
+	and notifications[1][3] == "VPN reconnect failed" and notifications[1][4]:find("retry"))
+snapshot("error", exhausted)
+snapshot("error", { reason = exhausted.reason, retries_exhausted = true })
+snapshot("connecting")
+snapshot("error", exhausted)
+assert(#notifications == 1, "an ongoing outage emitted duplicate notifications")
+snapshot("connected", connected)
+snapshot("disconnected", disconnected)
+snapshot("connecting")
+snapshot("error", exhausted)
+assert(#notifications == 1, "an intentional disconnect left the alert armed")
+snapshot("connected", connected)
+snapshot("error", { reason = "DNS setup failed" })
+assert(#notifications == 1, "an unrelated error emitted a retry notification")
+snapshot("connected", connected)
+snapshot("connecting")
+snapshot("error", exhausted)
+assert(#notifications == 2, "a later outage did not alert after recovery")
+panel.onOpen()
+
 service.onExit()
 load("./service.luau")
 assert(has("Status not authorized") and #streams == 6 and #commands == 9)

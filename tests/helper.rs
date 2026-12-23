@@ -206,6 +206,31 @@ fn actual_tunnel_wins_and_private_wire_fields_never_reach_json() {
 }
 
 #[test]
+fn only_connection_attempts_exceeded_marks_retries_exhausted() {
+    for (wire, expected) in [
+        (
+            field(5, &[8, 28]),
+            json!({
+                "type":"snapshot", "state":"error", "reason":"Too many connection attempts",
+                "retries_exhausted":true
+            }),
+        ),
+        (
+            field(5, &[8, 17]),
+            json!({"type":"snapshot", "state":"error", "reason":"Internal VPN error"}),
+        ),
+        (
+            field(6, &[8, 1]),
+            json!({"type":"snapshot", "state":"offline", "will_reconnect":true}),
+        ),
+    ] {
+        let tunnel = TunnelState::decode(wire.as_slice()).unwrap();
+        let safe = snapshot(tunnel, None, Default::default()).unwrap();
+        assert_eq!(encode(Notice::Snapshot(safe)), expected);
+    }
+}
+
+#[test]
 fn malformed_and_unknown_cases_do_not_invent_status_or_configured_mode() {
     assert!(TunnelState::decode(&[26, 8, 10][..]).is_err());
     assert!(matches!(

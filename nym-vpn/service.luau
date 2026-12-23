@@ -52,6 +52,7 @@ local function validSnapshot(snap)
 		or (snap.phase ~= nil and not model.phases[snap.phase])
 		or (snap.account ~= nil and not accounts[snap.account])
 		or (snap.connected_at ~= nil and (type(snap.connected_at) ~= "number" or snap.connected_at <= 0))
+		or (snap.retries_exhausted ~= nil and type(snap.retries_exhausted) ~= "boolean")
 		or (snap.reconnecting ~= nil and type(snap.reconnecting) ~= "boolean")
 		or (snap.will_reconnect ~= nil and type(snap.will_reconnect) ~= "boolean") then
 		return false
@@ -63,6 +64,24 @@ local function validSnapshot(snap)
 		end
 	end
 	return true
+end
+
+local function notifyReconnectFailure(session, snapshot)
+	local status = snapshot.state
+	if status == "connected" then
+		session.hadTunnel = true
+	elseif status == "error" then
+		local notify = session.hadTunnel and snapshot.retries_exhausted
+		session.hadTunnel = nil
+		if notify then
+			noctalia.runAsync({
+				"notify-send", "--app-name=NymVPN", "VPN reconnect failed",
+				"NymVPN ran out of reconnect attempts. Open the NymVPN widget to retry.",
+			})
+		end
+	elseif status == "disconnected" or (status == "offline" and not snapshot.will_reconnect) then
+		session.hadTunnel = nil
+	end
 end
 
 local function onLine(session, line)
@@ -100,6 +119,7 @@ local function onLine(session, line)
 			return
 		end
 		session.started, session.deadline, session.previous = true, now + 12000, line
+		notifyReconnectFailure(session, event)
 		report.state, report.snapshot = event.state, event
 		if report.waiting and changed(operation, event) then
 			finish()
